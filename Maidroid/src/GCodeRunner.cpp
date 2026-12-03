@@ -1,6 +1,7 @@
 #include "GCodeRunner.h"
 #include "RobotConfig.h"
 #include <LittleFS.h>
+#include <ctype.h>
 #include <math.h>
 #include <string.h>
 #include <stdlib.h>
