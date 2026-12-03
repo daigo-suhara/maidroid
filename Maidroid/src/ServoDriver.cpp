@@ -94,13 +94,9 @@ void I2CServoDriver::setPen(bool down) {
 // 3. PwmServoDriver (LEDC CH4, 5, 6 / I2S非競合)
 // =========================================================
 bool PwmServoDriver::begin() {
-  ledcSetup(LEDC_CH_LEFT,  PWM_FREQ_HZ, PWM_RES_BITS);
-  ledcSetup(LEDC_CH_RIGHT, PWM_FREQ_HZ, PWM_RES_BITS);
-  ledcSetup(LEDC_CH_LIFT,  PWM_FREQ_HZ, PWM_RES_BITS);
-
-  ledcAttachPin(PWM_PIN_LEFT,  LEDC_CH_LEFT);
-  ledcAttachPin(PWM_PIN_RIGHT, LEDC_CH_RIGHT);
-  ledcAttachPin(PWM_PIN_LIFT,  LEDC_CH_LIFT);
+  ledcAttach(PWM_PIN_LEFT,  PWM_FREQ_HZ, PWM_RES_BITS);
+  ledcAttach(PWM_PIN_RIGHT, PWM_FREQ_HZ, PWM_RES_BITS);
+  ledcAttach(PWM_PIN_LIFT,  PWM_FREQ_HZ, PWM_RES_BITS);
 
   Serial.printf("[Servo:PWM] Initialized LEDC CH %u/%u/%u on GPIO %d/%d/%d\n",
                 LEDC_CH_LEFT, LEDC_CH_RIGHT, LEDC_CH_LIFT,

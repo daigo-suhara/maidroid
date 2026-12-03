@@ -1,6 +1,8 @@
 #include "MaidAvatar.h"
 #include <math.h>
 
+static constexpr int AVATAR_OFFSET_Y = 6;
+
 bool MaidAvatarRenderer::begin(M5GFX* display) {
   _canvas.setColorDepth(16);
   _spriteReady = _canvas.createSprite(320, 240);
@@ -109,12 +111,12 @@ void MaidAvatarRenderer::draw(M5GFX* display) {
   const int dw = display->width();
   const int dh = display->height();
   if (dw == 320 && dh == 240) {
-    _canvas.pushSprite(display, 0, 0);
+    _canvas.pushSprite(display, 0, AVATAR_OFFSET_Y);
   } else {
     const float scaleX = (float)dw / 320.0f;
     const float scaleY = (float)dh / 240.0f;
     const float scale  = (scaleX < scaleY) ? scaleX : scaleY;
-    _canvas.pushRotateZoom(display, dw * 0.5f, dh * 0.5f, 0.0f, scale, scale);
+    _canvas.pushRotateZoom(display, dw * 0.5f, dh * 0.5f + AVATAR_OFFSET_Y, 0.0f, scale, scale);
   }
 }
 

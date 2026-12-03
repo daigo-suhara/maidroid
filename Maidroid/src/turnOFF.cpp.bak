@@ -2,17 +2,18 @@
 
 void setup() {
   auto cfg = M5.config();
-  M5.begin(cfg); // M5Stackの初期化（これがないとpowerOffも画面表示も動きません）
+  M5.begin(cfg); // M5Stackの初期化
 
   // 画面中央にメッセージを表示
   M5.Display.setTextDatum(MC_DATUM);
-  M5.Display.drawString("Power Off in 5s", M5.Display.width() / 2, M5.Display.height() / 2);
-
-  delay(5000); // 5秒待つ
-
-  M5.Power.powerOff(); // 本体の電源を切る
+  M5.Display.drawString("Press BtnA to Power Off", M5.Display.width() / 2, M5.Display.height() / 2);
 }
 
 void loop() {
-  // 繰り返し処理（今回は空でOK）
+  M5.update(); // ボタンの状態を最新の状態に更新する（必須）
+
+  // 画面下の左タッチボタン（BtnA）が押されたら電源を切る
+  if (M5.BtnA.wasPressed()) {
+    M5.Power.powerOff();
+  }
 }

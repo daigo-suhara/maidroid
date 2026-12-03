@@ -6,7 +6,7 @@
 #include "ServoDriver.h"
 #include "GCodeRunner.h"
 #include "MaidAvatar.h"
-#include "AudioLipsync.h"
+#include "Audiolipsync.h"
 
 // =========================================================
 // 1. システム定数・ステート定義
@@ -95,7 +95,7 @@ void setup() {
   );
 
   g_state = SystemState::STATE_IDLE;
-  Serial.println("[System] Ready. Tap BtnA to start drawing (Hold BtnA 2s to abort).");
+  Serial.println("[System] Ready. Tap screen to interact, BtnA to draw (hold 2s to abort).");
 }
 
 // =========================================================
@@ -104,6 +104,7 @@ void setup() {
 void loop() {
   const uint32_t frameStart = millis();
   M5.update();
+  const auto touch = M5.Touch.getDetail();
 
   // --- ステートマシン更新 ---
   switch (g_state) {
@@ -122,6 +123,12 @@ void loop() {
           g_avatar.setExpression(Expression::Angry);
           Serial.println("[State] IDLE -> ERROR (Failed to enqueue)");
         }
+      } else if (touch.wasClicked()) {
+        g_state        = SystemState::STATE_CELEBRATE;
+        g_stateUntilMs = frameStart + CELEBRATE_HOLD_MS;
+        g_avatar.setExpression(Expression::Happy);
+        AudioLipsync::playRandomMaidVoice();
+        Serial.println("[Touch] Interaction (Happy + Voice)");
       }
       break;
 
@@ -175,7 +182,7 @@ void loop() {
   }
 
   // デバッグ補助: BtnBで表情順送り，BtnCでボイス単発再生
-  if (M5.BtnB.wasClicked()) {
+  if (M5.BtnB.wasClicked() && g_state == SystemState::STATE_IDLE) {
     uint8_t nextExpr = ((uint8_t)g_avatar.expression + 1) % 6;
     g_avatar.setExpression((Expression)nextExpr);
   }
