@@ -1,6 +1,7 @@
 #include "ServoDriver.h"
 #include "RobotConfig.h"
 #include <Wire.h>
+#include <math.h>
 
 using namespace RobotConfig;
 
@@ -94,6 +95,16 @@ void I2CServoDriver::setPen(bool down) {
 // 3. PwmServoDriver (LEDC CH4, 5, 6 / I2S非競合)
 // =========================================================
 bool PwmServoDriver::begin() {
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && (ESP_ARDUINO_VERSION_MAJOR >= 3)
+  const bool okL = ledcAttachChannel(PWM_PIN_LEFT,  PWM_FREQ_HZ, PWM_RES_BITS, LEDC_CH_LEFT);
+  const bool okR = ledcAttachChannel(PWM_PIN_RIGHT, PWM_FREQ_HZ, PWM_RES_BITS, LEDC_CH_RIGHT);
+  const bool okZ = ledcAttachChannel(PWM_PIN_LIFT,  PWM_FREQ_HZ, PWM_RES_BITS, LEDC_CH_LIFT);
+  if (!okL || !okR || !okZ) {
+    Serial.printf("[Servo:PWM] Failed to attach LEDC channels (L=%d, R=%d, Z=%d)\n",
+                  okL ? 1 : 0, okR ? 1 : 0, okZ ? 1 : 0);
+    return false;
+  }
+#else
   ledcSetup(LEDC_CH_LEFT,  PWM_FREQ_HZ, PWM_RES_BITS);
   ledcSetup(LEDC_CH_RIGHT, PWM_FREQ_HZ, PWM_RES_BITS);
   ledcSetup(LEDC_CH_LIFT,  PWM_FREQ_HZ, PWM_RES_BITS);
@@ -101,6 +112,7 @@ bool PwmServoDriver::begin() {
   ledcAttachPin(PWM_PIN_LEFT,  LEDC_CH_LEFT);
   ledcAttachPin(PWM_PIN_RIGHT, LEDC_CH_RIGHT);
   ledcAttachPin(PWM_PIN_LIFT,  LEDC_CH_LIFT);
+#endif
 
   Serial.printf("[Servo:PWM] Initialized LEDC CH %u/%u/%u on GPIO %d/%d/%d\n",
                 LEDC_CH_LEFT, LEDC_CH_RIGHT, LEDC_CH_LIFT,
@@ -122,7 +134,11 @@ void PwmServoDriver::setAngle(uint8_t ch, float deg) {
   uint8_t ledcCh = LEDC_CH_LEFT;
   if (ch == SERVO_CH_RIGHT)     ledcCh = LEDC_CH_RIGHT;
   else if (ch == SERVO_CH_LIFT) ledcCh = LEDC_CH_LIFT;
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && (ESP_ARDUINO_VERSION_MAJOR >= 3)
+  ledcWriteChannel(ledcCh, degToDuty(deg));
+#else
   ledcWrite(ledcCh, degToDuty(deg));
+#endif
 }
 
 void PwmServoDriver::setPen(bool down) {
