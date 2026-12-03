@@ -1,0 +1,362 @@
+/**
+ * カラーパレット & 見た目定義
+ */
+const PALETTE = {
+  bgSkin: '#FAD8C0',     // 肌色背景
+  eye: '#2B2B2B',        // 瞳・眉・口・まつげライン
+  cheek: '#FF80AB',      // Happy時頬染め
+  laceWhite: '#FFFFFF',  // カチューシャ白
+  laceShadow: '#E0D6D0', // フリル陰影
+  ribbon: '#ff5522',     // メイドリボン
+  mouthInner: '#D86C70'  // 開口時の口内色
+};
+
+/**
+ * アバター描画・表情エンジン (320x240 Canvas向け)
+ * 対応表情: 'Neutral' | 'Happy' | 'Angry' | 'Sad' | 'Doubt' | 'Sleepy'
+ */
+class MaidAvatarRenderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.expression = 'Neutral';
+
+    // 自律アニメーション状態
+    this.eyeOpenRatio = 1.0;
+    this.mouthOpenRatio = 0.0;
+    this.gazeX = 0;
+    this.gazeY = 0;
+    this.targetGazeX = 0;
+    this.targetGazeY = 0;
+    this.breathOffset = 0;
+
+    // 瞬きタイマー
+    this.nextBlinkTime = performance.now() + 2500;
+    this.blinkState = 'idle';
+
+    // 自律視線タイマー
+    this.nextSaccadeTime = performance.now() + 1800;
+    this.gazeOverrideUntil = 0;
+  }
+
+  update(now, isSpeaking = false) {
+    // 呼吸揺れ
+    this.breathOffset = Math.sin(now * 0.0025) * 2.2;
+
+    // 自動瞬き
+    if (this.blinkState === 'idle' && now > this.nextBlinkTime) {
+      this.blinkState = 'closing';
+    } else if (this.blinkState === 'closing') {
+      this.eyeOpenRatio -= 0.28;
+      if (this.eyeOpenRatio <= 0) {
+        this.eyeOpenRatio = 0;
+        this.blinkState = 'opening';
+      }
+    } else if (this.blinkState === 'opening') {
+      this.eyeOpenRatio += 0.24;
+      if (this.eyeOpenRatio >= 1) {
+        this.eyeOpenRatio = 1;
+        this.blinkState = 'idle';
+        this.nextBlinkTime = now + 2200 + Math.random() * 3500;
+      }
+    }
+
+    // 視線揺らぎ
+    if (now > this.gazeOverrideUntil && now > this.nextSaccadeTime) {
+      this.targetGazeX = (Math.random() * 2 - 1) * 6;
+      this.targetGazeY = (Math.random() * 2 - 1) * 3;
+      this.nextSaccadeTime = now + 1500 + Math.random() * 2800;
+    }
+    this.gazeX += (this.targetGazeX - this.gazeX) * 0.15;
+    this.gazeY += (this.targetGazeY - this.gazeY) * 0.15;
+
+    // リップシンク
+    if (isSpeaking) {
+      const wave = Math.abs(Math.sin(now * 0.022)) * 0.75 + Math.random() * 0.25;
+      this.mouthOpenRatio = Math.min(1.0, wave);
+    } else {
+      this.mouthOpenRatio *= 0.65;
+      if (this.mouthOpenRatio < 0.02) this.mouthOpenRatio = 0;
+    }
+  }
+
+  draw() {
+    const ctx = this.ctx;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+
+    // 1. 肌色背景
+    ctx.fillStyle = PALETTE.bgSkin;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.translate(0, this.breathOffset);
+
+    // 2. メイド用装飾
+    this.drawMaidHeadband(ctx, w);
+
+    // 3. 頬染め
+    if (this.expression === 'Happy') {
+      ctx.fillStyle = 'rgba(255, 105, 150, 0.45)';
+      this.fillEllipse(ctx, 74, 158, 22, 11);
+      this.fillEllipse(ctx, 246, 158, 22, 11);
+    }
+
+    // 4. 眉
+    this.drawEyebrows(ctx);
+
+    // 5. 目 + 目尻上側まつげ
+    this.drawEye(ctx, 98 + this.gazeX, 126 + this.gazeY, true);
+    this.drawEye(ctx, 222 + this.gazeX, 126 + this.gazeY, false);
+
+    // 6. 口
+    this.drawMouth(ctx, 160 + this.gazeX * 0.3, 178 + this.gazeY * 0.3);
+
+    ctx.restore();
+  }
+
+  drawMaidHeadband(ctx, w) {
+    ctx.strokeStyle = PALETTE.laceShadow;
+    ctx.lineWidth = 22;
+    ctx.beginPath();
+    ctx.arc(w / 2, 155, 142, Math.PI * 1.18, Math.PI * 1.82);
+    ctx.stroke();
+
+    const cx = w / 2;
+    const cy = 155;
+    const r = 148;
+    ctx.fillStyle = PALETTE.laceWhite;
+    for (let deg = 212; deg <= 328; deg += 7.5) {
+      const rad = (deg * Math.PI) / 180;
+      const fx = cx + Math.cos(rad) * r;
+      const fy = cy + Math.sin(rad) * r;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.strokeStyle = PALETTE.laceWhite;
+    ctx.lineWidth = 16;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 138, Math.PI * 1.18, Math.PI * 1.82);
+    ctx.stroke();
+
+    this.drawSideRibbon(ctx, 48, 52, -0.35);
+    this.drawSideRibbon(ctx, 272, 52, 0.35);
+  }
+
+  drawSideRibbon(ctx, x, y, rot) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.fillStyle = PALETTE.ribbon;
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-16, -9);
+    ctx.lineTo(-14, 9);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(16, -9);
+    ctx.lineTo(14, 9);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawEyebrows(ctx) {
+    ctx.strokeStyle = PALETTE.eye;
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = 'round';
+
+    const leftX = 98 + this.gazeX * 0.4;
+    const rightX = 222 + this.gazeX * 0.4;
+    let y = 92 + this.gazeY * 0.4;
+    let tilt = 0;
+
+    if (this.expression === 'Angry') { tilt = 9; y += 4; }
+    else if (this.expression === 'Sad') { tilt = -9; y += 2; }
+    else if (this.expression === 'Doubt') { tilt = -5; }
+    else if (this.expression === 'Happy') { y -= 4; }
+    else if (this.expression === 'Sleepy') { y += 5; }
+
+    ctx.beginPath();
+    ctx.moveTo(leftX - 18, y - tilt);
+    ctx.quadraticCurveTo(leftX, y - 6, leftX + 18, y + tilt);
+    ctx.stroke();
+
+    const rightOffset = this.expression === 'Doubt' ? -5 : 0;
+    ctx.beginPath();
+    ctx.moveTo(rightX - 18, y + tilt + rightOffset);
+    ctx.quadraticCurveTo(rightX, y - 6 + rightOffset, rightX + 18, y - tilt + rightOffset);
+    ctx.stroke();
+  }
+
+  drawEyelashes(ctx, x, y, isLeft, mode, openRatio = 1.0) {
+    const dir = isLeft ? -1 : 1; // 左目は-X方向，右目は+X方向が目尻
+    ctx.save();
+    ctx.strokeStyle = PALETTE.eye;
+    ctx.lineCap = 'round';
+
+    if (mode === 'happy') {
+      const baseX = x + dir * 13.5;
+      const baseY = y - 1.5;
+
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.moveTo(baseX, baseY);
+      ctx.quadraticCurveTo(baseX + dir * 5, baseY - 3, baseX + dir * 8.5, baseY - 7.5);
+      ctx.stroke();
+
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(baseX - dir * 2.5, baseY - 4);
+      ctx.quadraticCurveTo(baseX + dir * 2, baseY - 8, baseX + dir * 4.5, baseY - 12);
+      ctx.stroke();
+    } else if (mode === 'closed') {
+      const baseX = x + dir * 14.5;
+      const baseY = y;
+
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(baseX, baseY);
+      ctx.quadraticCurveTo(baseX + dir * 4.5, baseY - 1, baseX + dir * 7.5, baseY - 5);
+      ctx.stroke();
+
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(baseX - dir * 3, baseY - 0.5);
+      ctx.quadraticCurveTo(baseX + dir * 1, baseY - 4, baseX + dir * 3.5, baseY - 7.5);
+      ctx.stroke();
+    } else {
+      const rx = 14;
+      const ry = 18 * openRatio;
+
+      // 主まつげ
+      const x1 = x + dir * (rx * 0.82);
+      const y1 = y - ry * 0.52;
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.quadraticCurveTo(
+        x1 + dir * 5.5,
+        y1 - 2.5 - openRatio * 1.5,
+        x1 + dir * 9.0,
+        y1 - 6.5 - openRatio * 2.5
+      );
+      ctx.stroke();
+
+      // 副まつげ
+      const x2 = x + dir * (rx * 0.55);
+      const y2 = y - ry * 0.80;
+      ctx.lineWidth = 2.3;
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.quadraticCurveTo(
+        x2 + dir * 4.0,
+        y2 - 3.5 - openRatio * 1.5,
+        x2 + dir * 6.5,
+        y2 - 7.5 - openRatio * 2.0
+      );
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  drawEye(ctx, x, y, isLeft) {
+    ctx.fillStyle = PALETTE.eye;
+    ctx.strokeStyle = PALETTE.eye;
+
+    // Happy時はにっこりアーチ目 + まつげ
+    if (this.expression === 'Happy') {
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(x, y + 6, 16, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+      this.drawEyelashes(ctx, x, y, isLeft, 'happy', 1.0);
+      return;
+    }
+
+    // Sleepy・Doubt時の開眼補正
+    let open = this.eyeOpenRatio;
+    if (this.expression === 'Sleepy') {
+      open = Math.min(open, 0.14);
+    } else if (this.expression === 'Doubt' && !isLeft) {
+      open = Math.min(open, 0.65);
+    }
+
+    if (open <= 0.08) {
+      // 閉じ目ライン + まつげ
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x - 16, y);
+      ctx.lineTo(x + 16, y);
+      ctx.stroke();
+      this.drawEyelashes(ctx, x, y, isLeft, 'closed', 0.0);
+      return;
+    }
+
+    const rx = 14;
+    const ry = 18 * open;
+    this.fillEllipse(ctx, x, y, rx, ry);
+
+    // ハイライト
+    if (open > 0.45) {
+      ctx.fillStyle = '#FFFFFF';
+      this.fillEllipse(ctx, x - 4, y - 5 * open, 4.2, 4.2 * open);
+    }
+
+    // 目尻上側まつげ
+    this.drawEyelashes(ctx, x, y, isLeft, 'open', open);
+  }
+
+  drawMouth(ctx, x, y) {
+    ctx.strokeStyle = PALETTE.eye;
+    ctx.lineWidth = 3.8;
+    ctx.lineCap = 'round';
+
+    const open = this.mouthOpenRatio;
+
+    if (open > 0.12) {
+      const mw = 14 + open * 6;
+      const mh = 5 + open * 13;
+      ctx.fillStyle = PALETTE.mouthInner;
+      ctx.beginPath();
+      ctx.ellipse(x, y, mw, mh, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      return;
+    }
+
+    ctx.beginPath();
+    if (this.expression === 'Happy') {
+      ctx.arc(x, y - 4, 15, 0.15 * Math.PI, 0.85 * Math.PI);
+    } else if (this.expression === 'Angry' || this.expression === 'Sad') {
+      ctx.arc(x, y + 10, 13, 1.2 * Math.PI, 1.8 * Math.PI);
+    } else if (this.expression === 'Doubt') {
+      ctx.moveTo(x - 11, y + 2);
+      ctx.lineTo(x + 11, y - 2);
+    } else if (this.expression === 'Sleepy') {
+      ctx.arc(x, y + 2, 5, 0, Math.PI * 2);
+    } else {
+      ctx.arc(x, y - 3, 11, 0.2 * Math.PI, 0.8 * Math.PI);
+    }
+    ctx.stroke();
+  }
+
+  fillEllipse(ctx, x, y, rx, ry) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}

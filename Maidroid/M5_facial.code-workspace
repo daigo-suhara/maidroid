@@ -1,0 +1,14 @@
+{
+	"folders": [
+		{
+			"path": "../../../../../Desktop/WORKS/M5_facial"
+		},
+		{
+			"name": "Maidroid",
+			"path": "."
+		}
+	],
+	"settings": {
+		"liveServer.settings.multiRootWorkspaceName": "M5_facial"
+	}
+}
