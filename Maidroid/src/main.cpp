@@ -15,6 +15,9 @@ static constexpr uint32_t FRAME_INTERVAL_MS   = 30;   // ~33fps
 static constexpr uint32_t CELEBRATE_HOLD_MS   = 4500; // Happy保持時間 (ms)
 static constexpr uint32_t ERROR_HOLD_MS       = 2500; // Error表示時間 (ms)
 static constexpr uint32_t EMERGENCY_HOLD_MS   = 2000; // BtnA 長押し緊急停止判定 (ms)
+static constexpr uint32_t POWER_DIAGNOSTIC_INTERVAL_MS = 5000;
+static constexpr int16_t  POWER_LOW_MV = 3500;
+static constexpr int16_t  POWER_CRITICAL_MV = 3300;
 
 enum class SystemState : uint8_t {
   STATE_IDLE = 0,
@@ -37,6 +40,51 @@ static IServoDriver*      g_servoDriver = nullptr;
 static SystemState g_state             = SystemState::STATE_IDLE;
 static uint32_t    g_stateUntilMs      = 0;
 static bool        g_emergencyLatched  = false;
+static uint32_t    g_lastPowerDiagnosticMs = 0;
+static int8_t      g_lastPowerLevel = -2;
+
+static const char* powerLevelName(int8_t level) {
+  switch (level) {
+    case -1: return "unavailable";
+    case 0: return "normal";
+    case 1: return "low";
+    case 2: return "critical";
+    default: return "unknown";
+  }
+}
+
+static void logPowerDiagnostics(uint32_t now, bool force = false) {
+  if (!force && now - g_lastPowerDiagnosticMs < POWER_DIAGNOSTIC_INTERVAL_MS) return;
+  g_lastPowerDiagnosticMs = now;
+
+  const int16_t batteryMv = M5.Power.getBatteryVoltage();
+  const int16_t vbusMv = M5.Power.getVBUSVoltage();
+  const int chargingState = static_cast<int>(M5.Power.isCharging());
+  int8_t powerLevel = -1;
+
+  if (batteryMv > 0) {
+    powerLevel = batteryMv <= POWER_CRITICAL_MV ? 2 :
+                 batteryMv <= POWER_LOW_MV ? 1 : 0;
+  }
+
+  Serial.printf("[Power] battery=%d mV, VBUS=%d mV, charging_state=%d, status=%s\n",
+                batteryMv, vbusMv, chargingState, powerLevelName(powerLevel));
+
+  if (powerLevel != g_lastPowerLevel) {
+    if (powerLevel == 2) {
+      Serial.printf("[Power][ERROR] Battery critically low (%d mV <= %d mV).\n",
+                    batteryMv, POWER_CRITICAL_MV);
+    } else if (powerLevel == 1) {
+      Serial.printf("[Power][WARN] Battery low (%d mV <= %d mV).\n",
+                    batteryMv, POWER_LOW_MV);
+    } else if (powerLevel == -1) {
+      Serial.println("[Power][WARN] Battery voltage unavailable; check battery/power source.");
+    } else if (g_lastPowerLevel == 1 || g_lastPowerLevel == 2) {
+      Serial.printf("[Power] Battery voltage recovered (%d mV).\n", batteryMv);
+    }
+    g_lastPowerLevel = powerLevel;
+  }
+}
 
 // =========================================================
 // 3. Core 0: ロボット制御タスク (Gコード解釈・補間・IK・サーボ更新)
@@ -60,6 +108,7 @@ void setup() {
   randomSeed(esp_random());
 
   Serial.println("\n=== M5Stack Core2 Maidroid x SCARA Drawing Robot ===");
+  logPowerDiagnostics(millis(), true);
 
   // LittleFS マウント
   if (!LittleFS.begin(false)) {
@@ -105,6 +154,21 @@ void loop() {
   const uint32_t frameStart = millis();
   M5.update();
   const auto touch = M5.Touch.getDetail();
+  logPowerDiagnostics(frameStart);
+
+  if (touch.wasPressed()) {
+    Serial.printf("[Input] Touch pressed at x=%d y=%d\n", touch.x, touch.y);
+  }
+  if (touch.wasClicked()) {
+    Serial.printf("[Input] Touch clicked at x=%d y=%d (count=%u)\n",
+                  touch.x, touch.y, (unsigned)touch.getClickCount());
+  }
+  if (M5.BtnA.wasPressed()) Serial.println("[Input] BtnA pressed");
+  if (M5.BtnA.wasClicked()) Serial.println("[Input] BtnA clicked");
+  if (M5.BtnB.wasPressed()) Serial.println("[Input] BtnB pressed");
+  if (M5.BtnB.wasClicked()) Serial.println("[Input] BtnB clicked");
+  if (M5.BtnC.wasPressed()) Serial.println("[Input] BtnC pressed");
+  if (M5.BtnC.wasClicked()) Serial.println("[Input] BtnC clicked");
 
   // --- ステートマシン更新 ---
   switch (g_state) {
