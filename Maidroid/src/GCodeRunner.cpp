@@ -22,9 +22,9 @@ bool GCodeRunner::begin(IServoDriver* driver) {
   _status         = RunnerStatus::Idle;
   _abortRequested = false;
 
-  // 起動時にペンUP＆ホーム復帰
+  // 起動時にペンUP＆ホーム角度を確実にサーボへ送信
   setPenWithWait(false);
-  moveHome();
+  snapToHome();
   return true;
 }
 
@@ -282,7 +282,39 @@ bool GCodeRunner::moveLinear(float targetX, float targetY) {
 }
 
 bool GCodeRunner::moveHome() {
+  const float dx = HOME_X - _currentPos.x;
+  const float dy = HOME_Y - _currentPos.y;
+  if (sqrtf(dx * dx + dy * dy) < POS_TOLERANCE_MM) {
+    return snapToHome();
+  }
   return moveLinear(HOME_X, HOME_Y);
+}
+
+bool GCodeRunner::snapToHome() {
+  if (!_driver) return false;
+  ArmAngles angles;
+  if (!Kinematics::solveIK(HOME_X, HOME_Y, angles)) {
+    return false;
+  }
+  _driver->setAngle(SERVO_CH_LEFT,  angles.leftDeg);
+  _driver->setAngle(SERVO_CH_RIGHT, angles.rightDeg);
+  _currentPos = {HOME_X, HOME_Y};
+  Serial.printf("[GCode] Home (%.1f, %.1f) -> L=%.1f deg, R=%.1f deg\n",
+                HOME_X, HOME_Y, angles.leftDeg, angles.rightDeg);
+  return true;
+}
+
+void GCodeRunner::setCalibrationAngles(float leftDeg, float rightDeg) {
+  if (!_driver) return;
+  _driver->setAngle(SERVO_CH_LEFT,  leftDeg);
+  _driver->setAngle(SERVO_CH_RIGHT, rightDeg);
+  Serial.printf("[Calib] L=%.1f deg, R=%.1f deg\n", leftDeg, rightDeg);
+}
+
+void GCodeRunner::setCalibrationPen(bool down) {
+  if (!_driver) return;
+  _driver->setPen(down);
+  Serial.printf("[Calib] Pen -> %s\n", down ? "DOWN" : "UP");
 }
 
 void GCodeRunner::setPenWithWait(bool down) {

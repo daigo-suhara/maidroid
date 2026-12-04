@@ -40,6 +40,11 @@ public:
   void clearCompletedOrError();
   Point2D getCurrentPosition() const { return _currentPos; }
 
+  // キャリブレーション用 (Idle時のみ呼び出し)
+  bool snapToHome();
+  void setCalibrationAngles(float leftDeg, float rightDeg);
+  void setCalibrationPen(bool down);
+
 private:
   IServoDriver*         _driver         = nullptr;
   QueueHandle_t         _cmdQueue       = nullptr;

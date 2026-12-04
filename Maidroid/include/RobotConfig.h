@@ -55,6 +55,14 @@ static constexpr uint8_t SERVO_CH_LIFT  = 2;
 static constexpr float SERVO_MIN_DEG = 0.0f;
 static constexpr float SERVO_MAX_DEG = 180.0f;
 
+// サーボキャリブレーション設定 (ホーン取付ズレ・回転方向補正)
+// +方向が反時計回り(CCW)でないサーボの場合は INVERT を true にする
+// OFFSET は論理角(反時計回り+)への微調整量 (deg)
+static constexpr bool  SERVO_INVERT_LEFT  = false;
+static constexpr bool  SERVO_INVERT_RIGHT = false;
+static constexpr float SERVO_OFFSET_LEFT  = 0.0f;
+static constexpr float SERVO_OFFSET_RIGHT = 0.0f;
+
 // =========================================================
 // 6. ハードウェアピン・バス設定 (M5Stack Core2)
 // =========================================================
