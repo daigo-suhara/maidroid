@@ -39,6 +39,9 @@ private:
   bool _ready   = false;
   bool _penDown = false;
   bool writeRegister8(uint8_t reg, uint8_t val);
+  bool writeRegisters(uint8_t reg, const uint8_t* data, size_t len);
+  bool readRegisters(uint8_t reg, uint8_t* data, size_t len);
+  void logDiagnostics(const char* tag);
 };
 
 // 3. Direct PWM サーボドライバ (M-BUS空きGPIO + 外部5V電源用，I2S非競合LEDC)
