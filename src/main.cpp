@@ -1,12 +1,15 @@
 #include <Arduino.h>
 #include <M5Unified.h>
 #include <LittleFS.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 
 #include "RobotConfig.h"
-#include "ServoDriver.h"
-#include "GCodeRunner.h"
-#include "MaidAvatar.h"
-#include "AudioLipsync.h"
+#include "avatar/AudioLipsync.h"
+#include "avatar/MaidAvatarRenderer.h"
+#include "robot/GCodeRunner.h"
+#include "robot/Kinematics.h"
+#include "robot/ServoDriver.h"
 
 // =========================================================
 // 1. システム定数・ステート定義

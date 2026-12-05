@@ -1,4 +1,4 @@
-#include "Kinematics.h"
+#include "robot/Kinematics.h"
 #include "RobotConfig.h"
 #include <math.h>
 

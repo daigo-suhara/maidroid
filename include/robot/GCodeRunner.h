@@ -3,8 +3,8 @@
 #include <Arduino.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
-#include "ServoDriver.h"
-#include "Kinematics.h"
+#include "robot/ServoDriver.h"
+#include "robot/Kinematics.h"
 
 enum class RunnerStatus : uint8_t {
   Idle = 0,
