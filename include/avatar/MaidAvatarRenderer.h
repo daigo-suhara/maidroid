@@ -4,7 +4,7 @@
 #include <M5Unified.h>
 
 // =========================================================
-// カラーパレット (HTML版 PALETTE 準拠 RGB888)
+// カラーパレット (RGB888)
 // =========================================================
 namespace Palette {
   static constexpr uint32_t BgSkin       = 0xFAD8C0; // 肌色背景

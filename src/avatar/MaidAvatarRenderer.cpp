@@ -1,4 +1,4 @@
-#include "MaidAvatar.h"
+#include "avatar/MaidAvatarRenderer.h"
 #include <math.h>
 
 bool MaidAvatarRenderer::begin(M5GFX* display) {

@@ -1,4 +1,4 @@
-#include "AudioLipsync.h"
+#include "avatar/AudioLipsync.h"
 #include <M5Unified.h>
 #include <LittleFS.h>
 #include <math.h>
